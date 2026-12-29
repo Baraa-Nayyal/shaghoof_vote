@@ -238,9 +238,9 @@ export default function Home() {
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="شغوف"><Image src="/shaghoof-logo.webp" alt="شعار شغوف" width={54} height={72} priority /><span>جوائز شغوف</span></a>
+        <a className="brand" href="#top" aria-label="شغوف"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شعار شغوف" width={54} height={72} priority /><span>جوائز شغوف</span></a>
         <nav><a href="#story">عن التحدي</a><a href="#categories">فئات الجوائز</a><a href="#nominees">التصويت</a></nav>
-        <a className="linkedin-mark" href="https://www.linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><Image src="/linkedin-logo.svg" alt="LinkedIn" width={34} height={34}/></a>
+        <a className="linkedin-mark" href="https://www.linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><Image src="/shaghoof_vote/linkedin-logo.svg" alt="LinkedIn" width={34} height={34}/></a>
         {activeMember ? (
           <div className="account-actions">
             <button className="nav-cta" onClick={() => setShowSubmit(true)}>ضيف منشورك <Upload size={16}/></button>
@@ -261,7 +261,7 @@ export default function Home() {
           <div className="hero-actions"><a className="primary-btn" href="#categories">اكتشف الجوائز <ArrowLeft size={18}/></a><a className="text-btn" href="#story">احكولنا عن التحدي <ArrowLeft size={16}/></a></div>
           <div className="hero-meta"><span><Users size={16}/> مجتمع شغوف</span><i/><span><Trophy size={16}/> 7 فئات</span><i/><span><Heart size={16}/> صوتك بيفرق</span></div>
         </div>
-        <div className="hero-character"><div className="character-halo"/><Image src="/shaghoof-logo.webp" alt="شخصية شغوف" width={290} height={383} priority/><div className="speech-bubble">يلا نحتفل! <span>✦</span></div><div className="floating-chip chip-top">12 يوم من الشغف</div><div className="floating-chip chip-bottom">Your vote matters</div></div>
+        <div className="hero-character"><div className="character-halo"/><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شخصية شغوف" width={290} height={383} priority/><div className="speech-bubble">يلا نحتفل! <span>✦</span></div><div className="floating-chip chip-top">12 يوم من الشغف</div><div className="floating-chip chip-bottom">Your vote matters</div></div>
         <div className="hero-bottom"><span>SCROLL TO EXPLORE</span><span className="scroll-line"/></div>
       </section>
 
@@ -284,8 +284,8 @@ export default function Home() {
         {voted.includes(activeCategory) && <div className="voted-banner"><Check size={18}/> شكراً! تم تسجيل صوتك في فئة {active.name}. <button onClick={() => setActiveCategory(categories.find((item) => !voted.includes(item.id))?.id || "post")}>صوّت بفئة ثانية <ArrowLeft size={15}/></button></div>}
       </section>
 
-      <section className="closing-section"><div className="closing-inner"><div className="closing-spark">✳</div><div className="section-kicker">ONE COMMUNITY · MANY STORIES</div><h2>كل منشور وراه<br/><span>شغف حقيقي.</span></h2><p>شكراً لأنكم كنتوا جزء من رحلتنا، وصوتكم جزء من احتفالنا.</p><a className="primary-btn light" href="#categories">ارجع لفئات الجوائز <ArrowLeft size={18}/></a><Image src="/shaghoof-logo.webp" alt="شغوف" width={105} height={139}/></div></section>
-      <footer><div className="footer-brand"><Image src="/shaghoof-logo.webp" alt="شغوف" width={36} height={48}/><span>شغوف</span></div><span>صُنع بشغف من مجتمع شغوف © 2026</span><div className="footer-actions">{isAdmin && <button onClick={() => setShowAdmin(true)}>إدارة الحسابات</button>}<a href="#top">للأعلى ↑</a></div></footer>
+      <section className="closing-section"><div className="closing-inner"><div className="closing-spark">✳</div><div className="section-kicker">ONE COMMUNITY · MANY STORIES</div><h2>كل منشور وراه<br/><span>شغف حقيقي.</span></h2><p>شكراً لأنكم كنتوا جزء من رحلتنا، وصوتكم جزء من احتفالنا.</p><a className="primary-btn light" href="#categories">ارجع لفئات الجوائز <ArrowLeft size={18}/></a><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={105} height={139}/></div></section>
+      <footer><div className="footer-brand"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={36} height={48}/><span>شغوف</span></div><span>صُنع بشغف من مجتمع شغوف © 2026</span><div className="footer-actions">{isAdmin && <button onClick={() => setShowAdmin(true)}>إدارة الحسابات</button>}<a href="#top">للأعلى ↑</a></div></footer>
 
       {showLogin && (
         <div className="modal-backdrop" onClick={() => setShowLogin(false)}>
@@ -360,7 +360,7 @@ export default function Home() {
 
       {confirm && <div className="modal-backdrop vote-confirm-backdrop" onClick={() => setConfirm(null)}><div className="vote-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setConfirm(null)} aria-label="إغلاق"><X size={19}/></button><div className="modal-icon"><Trophy size={25}/></div><div className="section-kicker">CONFIRM YOUR VOTE</div><h3>متأكد من اختيارك؟</h3><p>رح تصوّت لـ <strong>{confirm.name}</strong> ضمن فئة <strong>{active.name}</strong>.</p><div className="modal-actions"><button className="primary-btn" onClick={() => castVote(confirm)}>تأكيد التصويت <Check size={17}/></button><button className="cancel-btn" onClick={() => setConfirm(null)}>رجوع</button></div><small>تأكد من اختيارك، ما في تعديل بعد التأكيد.</small></div></div>}
       {notice && <div className="toast"><Check size={18}/>{notice}</div>}
-      {showIntro && <div className="intro-overlay"><div className="intro-panel"><button className="intro-skip" onClick={() => setShowIntro(false)}>تخطي <ArrowLeft size={15}/></button><div className="intro-brand"><Image src="/shaghoof-logo.webp" alt="شغوف" width={62} height={82}/><span>SHAGHOOF AWARDS</span></div><div className="slide-content"><div className="section-kicker">{slides[slide].eyebrow}</div><h2>{slides[slide].title.split(slides[slide].accent)[0]}<span>{slides[slide].accent}</span>{slides[slide].title.split(slides[slide].accent)[1]}</h2><p>{slides[slide].text}</p></div><div className="slide-footer"><div className="slide-dots">{slides.map((item, index) => <button key={item.eyebrow} className={slide === index ? "current" : ""} onClick={() => setSlide(index)} aria-label={`الشريحة ${index + 1}`}/>)}</div><div className="slide-controls"><span>0{slide + 1} <i>/</i> 04</span><button onClick={() => slide === slides.length - 1 ? setShowIntro(false) : setSlide((current) => current + 1)}>{slide === slides.length - 1 ? "ابدأ التصويت" : "التالي"} <ArrowLeft size={17}/></button></div></div><div className="intro-deco">✳</div></div></div>}
+      {showIntro && <div className="intro-overlay"><div className="intro-panel"><button className="intro-skip" onClick={() => setShowIntro(false)}>تخطي <ArrowLeft size={15}/></button><div className="intro-brand"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={62} height={82}/><span>SHAGHOOF AWARDS</span></div><div className="slide-content"><div className="section-kicker">{slides[slide].eyebrow}</div><h2>{slides[slide].title.split(slides[slide].accent)[0]}<span>{slides[slide].accent}</span>{slides[slide].title.split(slides[slide].accent)[1]}</h2><p>{slides[slide].text}</p></div><div className="slide-footer"><div className="slide-dots">{slides.map((item, index) => <button key={item.eyebrow} className={slide === index ? "current" : ""} onClick={() => setSlide(index)} aria-label={`الشريحة ${index + 1}`}/>)}</div><div className="slide-controls"><span>0{slide + 1} <i>/</i> 04</span><button onClick={() => slide === slides.length - 1 ? setShowIntro(false) : setSlide((current) => current + 1)}>{slide === slides.length - 1 ? "ابدأ التصويت" : "التالي"} <ArrowLeft size={17}/></button></div></div><div className="intro-deco">✳</div></div></div>}
     </main>
   );
 }
