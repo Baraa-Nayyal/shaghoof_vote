@@ -13,6 +13,7 @@ type SubmittedPost = Nominee & { memberId: string; postText?: string; imageData?
 type MemberVotes = Record<string, string[]>;
 
 const ADMIN_EMAIL = "zein531246@gmail.com";
+const VOTING_ENABLED = false;
 
 const categories = [
   { id: "post", name: "أفضل منشور", en: "BEST POST", description: "منشور متكامل جمع بين الفكرة والمحتوى وطريقة التقديم.", color: "blue", icon: "✦" },
@@ -261,6 +262,7 @@ export default function Home() {
   }
 
   function castVote(nominee: Nominee) {
+    if (!VOTING_ENABLED) return;
     if (!activeMember) {
       setConfirm(null);
       setLoginMode("signup");
@@ -379,7 +381,7 @@ export default function Home() {
       <section className="nominees-section section-wrap" id="nominees"><div className="section-kicker">03 / THE NOMINEES</div><div className="section-heading nominees-heading"><div><h2>مين بياخد <span>الجائزة؟</span></h2><p>تصفّحوا المشاركات وصوّتوا للمنشور اللي عجبكم.</p></div><div className="voting-note"><span className="note-dot"/> صوت واحد لكل فئة</div></div>
         <div className="category-tabs">{categories.map((category) => <button key={category.id} className={activeCategory === category.id ? "active" : ""} onClick={() => setActiveCategory(category.id)}>{category.name}</button>)}</div>
         <div className="active-category-info"><div><span>{active.en}</span><h3>{active.name}</h3><p>{active.description}</p></div><div className="nominee-total">{visibleNominees.length.toString().padStart(2, "0")} <small>مرشحين</small></div></div>
-        <div className="nominee-grid">{visibleNominees.map((nominee) => <LinkedInPostCard key={nominee.id} post={nominee}><button className={`vote-btn ${voted.includes(activeCategory) ? "voted" : ""}`} onClick={() => activeMember ? setConfirm(nominee) : (setLoginMode("signup"), setShowLogin(true))} disabled={voted.includes(activeCategory)}>{voted.includes(activeCategory) ? <><Check size={16}/> تم التصويت</> : <>صوّت لهذا المنشور <Heart size={16}/></>}</button></LinkedInPostCard>)}</div>
+        <div className="nominee-grid">{visibleNominees.map((nominee) => <LinkedInPostCard key={nominee.id} post={nominee}><button className={`vote-btn ${voted.includes(activeCategory) ? "voted" : ""}`} onClick={() => activeMember ? setConfirm(nominee) : (setLoginMode("signup"), setShowLogin(true))} disabled={!VOTING_ENABLED || voted.includes(activeCategory)}>{voted.includes(activeCategory) ? <><Check size={16}/> تم التصويت</> : VOTING_ENABLED ? <>صوّت لهذا المنشور <Heart size={16}/></> : <>التصويت مغلق حالياً <Heart size={16}/></>}</button></LinkedInPostCard>)}</div>
         {visibleNominees.length === 0 && <div className="empty-state">قريباً رح نضيف المرشحين لهالفئة. خليك قريب 💙</div>}
         {voted.includes(activeCategory) && <div className="voted-banner"><Check size={18}/> شكراً! تم تسجيل صوتك في فئة {active.name}. <button onClick={() => setActiveCategory(categories.find((item) => !voted.includes(item.id))?.id || "post")}>صوّت بفئة ثانية <ArrowLeft size={15}/></button></div>}
       </section>
