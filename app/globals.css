@@ -13,3 +13,47 @@
 @media(max-width:650px){.linkedin-mark{width:29px;height:29px}.linkedin-mark img{width:29px!important;height:29px!important}.topbar{gap:7px}.topbar .nav-cta{max-width:100px}.account-actions{gap:4px}.vote-summary strong{font-size:23px}}
 @media(max-width:900px){.nominee-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.nominee-grid{grid-template-columns:minmax(0,1fr)}.post-card{height:535px;padding:14px}.post-card-media,.post-card-embed{height:215px;flex-basis:215px}.post-detail-overlay{padding:10px}.post-detail-modal{max-height:96vh;padding:20px 15px;border-radius:12px}.post-detail-body>p{font-size:13px}.post-detail-embed{height:480px}.category-choice-list{grid-template-columns:1fr 1fr}.post-card-actions .vote-btn{padding:8px;font-size:9px}}
+.admin-delete-post{width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid #f1cbd0;border-radius:7px;background:#fff;color:#c54452;transition:.2s}.admin-delete-post:hover{background:#fff0f1;border-color:#c54452}
+.streak-section{padding:100px 0;background:linear-gradient(180deg,var(--cloud),#fff 88%);overflow:hidden}
+.streak-heading{display:flex;align-items:center;justify-content:space-between;gap:35px}
+.streak-heading-copy{max-width:790px}
+.streak-heading h2{font:800 clamp(35px,4.5vw,58px)/1.35 'Baloo Bhaijaan 2';margin:12px 0 4px;letter-spacing:-.8px}
+.streak-heading h2 span{color:var(--blue)}
+.streak-title{display:flex;align-items:center;gap:9px;font:900 clamp(17px,2.1vw,25px)/1.4 'Nunito';letter-spacing:.3px;color:var(--navy);margin:7px 0}
+.streak-title svg{flex:none;color:#ed7634;filter:drop-shadow(0 0 8px #f8ac6255)}
+.streak-intro{font-size:14px;line-height:2;color:#61798b;margin:0}
+.streak-completion{flex:none;min-width:190px;padding:20px 24px;border:1px solid #f5dfc2;border-radius:10px;background:linear-gradient(145deg,#fff,#fff4e2);box-shadow:0 12px 30px #f28b321c;display:grid;grid-template-columns:34px 1fr;align-items:center;column-gap:8px}
+.streak-completion svg{grid-row:span 2;color:#ed7634;filter:drop-shadow(0 0 7px #f8ac6280)}
+.streak-completion strong{font:900 28px 'Nunito';color:var(--navy);line-height:1.1}
+.streak-completion span{grid-column:2;font:900 8px 'Nunito';letter-spacing:1px;color:#8a7463}
+.streak-calendar{margin-top:30px;padding:24px;border:1px solid #f1e4d7;border-radius:12px;background:radial-gradient(ellipse at 50% 45%,#fff5e9 0%,#fff 70%);box-shadow:0 18px 40px #0b25400c}
+.calendar-month-heading{display:flex;align-items:baseline;gap:10px;margin-bottom:20px;color:var(--navy)}
+.calendar-month-heading span{font:900 14px 'Nunito';letter-spacing:1.8px}
+.calendar-month-heading strong{font:900 21px 'Nunito';color:#ed7634}
+.calendar-month-heading small{margin-inline-start:auto;font:900 9px 'Nunito';letter-spacing:1px;color:#a18269}
+.calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:8px;text-align:center;color:#8c9ca6;font-size:10px;font-weight:800}
+.calendar-days{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:110px;gap:10px;direction:rtl}
+.calendar-connectors{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.calendar-connectors path{fill:none;stroke:#ef8c45;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-opacity:.55;filter:drop-shadow(0 0 7px #f28b3266)}
+.calendar-day{position:relative;z-index:1;min-width:0}
+.calendar-day-surface{height:100%;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid #f4cba3;border-radius:9px;background:linear-gradient(155deg,#fffaf4,#fff0e3);box-shadow:0 5px 16px #ee803027;animation:calendar-streak-glow 3.2s ease-in-out infinite alternate}
+.calendar-day:nth-child(3n) .calendar-day-surface{animation-delay:.7s}
+.calendar-day:nth-child(3n + 1) .calendar-day-surface{animation-delay:1.4s}
+.calendar-day-number{font:900 19px 'Nunito';line-height:1;color:#6b3b27}
+.calendar-day-flame{flex:none;color:#e9632d;filter:drop-shadow(0 0 6px #f1874e99)}
+.calendar-day-status{font:900 7px 'Nunito';letter-spacing:.7px;color:#b56b3d}
+@keyframes calendar-streak-glow{from{box-shadow:0 4px 12px #ee803020}to{box-shadow:0 5px 20px #f0783a4d}}
+.streak-participants-heading{margin:42px 0 16px}
+.streak-participants-heading h3{font:800 27px 'Baloo Bhaijaan 2';margin:4px 0 0;color:var(--navy)}
+.streak-participant-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.streak-participant-card{min-width:0;min-height:180px;padding:17px 18px 16px;border:1px solid #e5edf1;border-radius:9px;background:#fff;box-shadow:0 6px 20px #0b254008;display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.streak-participant-card:hover{transform:translateY(-4px);border-color:#f1bd8d;box-shadow:0 14px 28px #ed76341c}
+.streak-card-top{width:100%;display:flex;align-items:center;justify-content:space-between;color:#ef8b45}
+.streak-card-number{font:900 10px 'Nunito';letter-spacing:1px;color:#9aabb6}
+.streak-participant-card h3{width:100%;min-height:55px;margin:10px 0;display:grid;place-items:center;font:800 15px/1.5 'Cairo';color:var(--navy);overflow-wrap:anywhere}
+.streak-profile-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin-top:auto;padding:8px 11px;border:1px solid #dfeaf0;border-radius:6px;color:#526e80;font-size:10px;font-weight:800;transition:background .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.streak-profile-link:hover,.streak-profile-link:focus-visible{background:#fff4e9;border-color:#f1bd8d;color:#0a66c2;box-shadow:0 4px 13px #ed76341c}
+.streak-profile-link img{object-fit:contain;flex:none}
+.streak-profile-link:focus-visible{outline:2px solid #ed7634;outline-offset:3px}
+@media(max-width:900px){.streak-participant-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.streak-section{padding:75px 0}.streak-heading{align-items:stretch;flex-direction:column;gap:18px}.streak-heading-copy{max-width:none}.streak-heading h2{font-size:39px}.streak-title{font-size:16px}.streak-intro{font-size:12px}.streak-completion{order:-1;min-width:0;width:max-content;padding:13px 17px}.streak-completion strong{font-size:24px}.streak-calendar{margin:24px -8px 0;padding:14px 8px}.calendar-month-heading{gap:7px;margin-bottom:14px}.calendar-month-heading span{font-size:12px}.calendar-month-heading strong{font-size:18px}.calendar-month-heading small{font-size:7px;letter-spacing:.4px}.calendar-weekdays{gap:4px;font-size:8px}.calendar-days{grid-auto-rows:82px;gap:5px}.calendar-connectors path{stroke-width:5}.calendar-day-surface{padding:6px 2px;gap:4px;border-radius:6px}.calendar-day-number{font-size:15px}.calendar-day-flame{width:17px;height:17px}.calendar-day-status{font-size:5px;letter-spacing:0}.streak-participants-heading{margin-top:32px}.streak-participants-heading h3{font-size:23px}.streak-participant-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.streak-participant-card{min-height:165px;padding:13px 9px}.streak-participant-card h3{font-size:13px;margin:8px 0;min-height:46px}.streak-profile-link{gap:4px;padding:7px 5px;font-size:8px}.streak-profile-link img{width:15px;height:15px}.streak-profile-link svg{width:11px;height:11px}}

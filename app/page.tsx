@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ExternalLink, Heart, LogIn, Plus, Trophy, Upload, Users, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ExternalLink, Flame, Heart, LogIn, Plus, Trash2, Trophy, Upload, Users, X } from "lucide-react";
 import LinkedInPostCard from "../components/posts/LinkedInPostCard";
 import LinkedInPostForm from "../components/posts/LinkedInPostForm";
 import { getLinkedInEmbedUrl, normalizeLinkedInUrl, type PostSubmission } from "../components/posts/linkedin-post";
@@ -25,14 +25,14 @@ const categories = [
 ];
 
 const nominees: Nominee[] = [
-  { id: 1, name: "ليان أحمد", handle: "layan.dev", title: "أول خطوة بمجال البرمجة", description: "تجربة شخصية عن بداية الطريق، وكيف تتحول الحيرة إلى خطة واضحة.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#8bd5eb)", initials: "ل" },
-  { id: 2, name: "عمر خالد", handle: "omar.codes", title: "شو تعلمت من أول مشروع؟", description: "دروس عملية من تجربة بناء مشروع حقيقي للمرة الأولى.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#1aa8d3)", initials: "ع" },
-  { id: 3, name: "سارة محمود", handle: "sara.ui", title: "التصميم مو ألوان وبس", description: "تصميم بصري يشرح الفكرة قبل أن يبدأ القارئ بالقراءة.", category: "visual", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ff6f91,#ffc83d)", initials: "س" },
-  { id: 4, name: "محمد ياسين", handle: "m.yaseen", title: "خليني اسألك سؤال...", description: "افتتاحية بسيطة جعلت القارئ يعيد التفكير بمفهوم التعلم.", category: "hook", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ffc83d,#fff0b5)", initials: "م" },
-  { id: 5, name: "نور الحسن", handle: "nour.learns", title: "من أول محاولة إلى أول إنجاز", description: "قصة صادقة عن المحاولات الصغيرة التي صنعت فرقاً.", category: "story", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#35d6a5,#bde9f7)", initials: "ن" },
-  { id: 6, name: "كريم مصطفى", handle: "karim.builds", title: "فكرة مشروع من مشكلة يومية", description: "تحويل مشكلة بسيطة إلى فكرة قابلة للتنفيذ.", category: "idea", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#bde9f7,#1aa8d3)", initials: "ك" },
-  { id: 7, name: "ريم علي", handle: "reem.tech", title: "أدوات مجانية وفرت علي وقت", description: "مجموعة أدوات مع شرح متى ولماذا نستخدم كل واحدة.", category: "value", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#315b7c)", initials: "ر" },
-  { id: 8, name: "عبدالله عمر", handle: "abdullah.dev", title: "خلينا نتعلم مع بعض", description: "منشور شجع المبتدئين على مشاركة تجاربهم والتواصل.", category: "impact", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#35d6a5)", initials: "ع" },
+  // { id: 1, name: "ليان أحمد", handle: "layan.dev", title: "أول خطوة بمجال البرمجة", description: "تجربة شخصية عن بداية الطريق، وكيف تتحول الحيرة إلى خطة واضحة.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#8bd5eb)", initials: "ل" },
+  // { id: 2, name: "عمر خالد", handle: "omar.codes", title: "شو تعلمت من أول مشروع؟", description: "دروس عملية من تجربة بناء مشروع حقيقي للمرة الأولى.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#1aa8d3)", initials: "ع" },
+  // { id: 3, name: "سارة محمود", handle: "sara.ui", title: "التصميم مو ألوان وبس", description: "تصميم بصري يشرح الفكرة قبل أن يبدأ القارئ بالقراءة.", category: "visual", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ff6f91,#ffc83d)", initials: "س" },
+  // { id: 4, name: "محمد ياسين", handle: "m.yaseen", title: "خليني اسألك سؤال...", description: "افتتاحية بسيطة جعلت القارئ يعيد التفكير بمفهوم التعلم.", category: "hook", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ffc83d,#fff0b5)", initials: "م" },
+  // { id: 5, name: "نور الحسن", handle: "nour.learns", title: "من أول محاولة إلى أول إنجاز", description: "قصة صادقة عن المحاولات الصغيرة التي صنعت فرقاً.", category: "story", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#35d6a5,#bde9f7)", initials: "ن" },
+  // { id: 6, name: "كريم مصطفى", handle: "karim.builds", title: "فكرة مشروع من مشكلة يومية", description: "تحويل مشكلة بسيطة إلى فكرة قابلة للتنفيذ.", category: "idea", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#bde9f7,#1aa8d3)", initials: "ك" },
+  // { id: 7, name: "ريم علي", handle: "reem.tech", title: "أدوات مجانية وفرت علي وقت", description: "مجموعة أدوات مع شرح متى ولماذا نستخدم كل واحدة.", category: "value", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#315b7c)", initials: "ر" },
+  // { id: 8, name: "عبدالله عمر", handle: "abdullah.dev", title: "خلينا نتعلم مع بعض", description: "منشور شجع المبتدئين على مشاركة تجاربهم والتواصل.", category: "impact", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#35d6a5)", initials: "ع" },
 ];
 
 const slides = [
@@ -40,6 +40,36 @@ const slides = [
   { eyebrow: "12 DAYS · ONE COMMUNITY", title: "12 يوم من المنشورات على LinkedIn", text: "طلاب شغوف قرروا يلتزموا بالنشر اليومي، ويشاركوا أفكارهم وتجاربهم مع العالم.", accent: "12 يوم" },
   { eyebrow: "MORE THAN POSTS", title: "مو بس نشرنا... شجعنا بعضنا لنستمر", text: "كل منشور كان خطوة، وكل تفاعل كان دفعة جديدة. هاي التجربة احتفلنا فيها سوا.", accent: "نستمر" },
   { eyebrow: "NOW IT'S YOUR TURN", title: "وهلأ دوركم تختاروا الأفضل!", text: "تصفّحوا الفئات، اكتشفوا المشاركات، وصوّتوا للمنشور اللي ترك عندكم أثر.", accent: "الأفضل" },
+];
+
+const streakParticipants = [
+  { name: "Boushra Bassel", url: "https://www.linkedin.com/in/boushra-bassal-a0979a401/" },
+  { name: "Waed Hamdo Sheikh", url: "https://www.linkedin.com/in/waed-hamdo-sheikh-65093b35b/" },
+  { name: "Joud Ajam", url: "https://www.linkedin.com/in/joud-ajam-b86559457/" },
+  { name: "Sinar Badrah", url: "https://www.linkedin.com/in/sinar-badrah-051658455/" },
+  { name: "Hiba Khadijah", url: "https://www.linkedin.com/in/hiba-khadijah-b18214456/" },
+  { name: "Abd Ulmalik", url: "https://www.linkedin.com/in/abd-ulmalik-127207389/" },
+  { name: "Lana Sayes", url: "https://www.linkedin.com/in/lana-sayes-18a9bb447/" },
+  { name: "Rama Halou", url: "https://www.linkedin.com/in/rama-halou-23a710457/" },
+  { name: "أحمد لبابيدي", url: "https://www.linkedin.com/in/احمد-لبابيدي-a046b23b4/" },
+  { name: "Fahdah Shammaa", url: "https://www.linkedin.com/in/fahdah-shammaa/" },
+  { name: "Bayan Muaddel", url: "https://www.linkedin.com/in/bayan-muaddel/" },
+  { name: "Sana Abras", url: "https://www.linkedin.com/in/sana-abras-894b7140a/" },
+];
+
+const streakDates = [
+  { day: 20, date: "2026-12-20" },
+  { day: 21, date: "2026-12-21" },
+  { day: 22, date: "2026-12-22" },
+  { day: 23, date: "2026-12-23" },
+  { day: 24, date: "2026-12-24" },
+  { day: 25, date: "2026-12-25" },
+  { day: 26, date: "2026-12-26" },
+  { day: 27, date: "2026-12-27" },
+  { day: 28, date: "2026-12-28" },
+  { day: 29, date: "2026-12-29" },
+  { day: 30, date: "2026-12-30" },
+  { day: 31, date: "2026-12-31" },
 ];
 
 export default function Home() {
@@ -207,6 +237,29 @@ export default function Home() {
     window.setTimeout(() => setNotice(""), 4200);
   }
 
+  function deleteSubmittedPost(post: SubmittedPost) {
+    if (!isAdmin || !window.confirm(`هل تريد حذف منشور "${post.title}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+
+    const nextPosts = submittedPosts.filter((item) => item.id !== post.id);
+    const nextVotes = { ...votes };
+    delete nextVotes[post.id];
+
+    try {
+      window.localStorage.setItem("shaghoof_submitted_posts", JSON.stringify(nextPosts));
+      window.localStorage.setItem("shaghoof_votes", JSON.stringify(nextVotes));
+    } catch (error) {
+      console.error("Unable to delete submitted LinkedIn post", error);
+      setNotice("تعذر حذف المنشور. حاول مرة أخرى.");
+      window.setTimeout(() => setNotice(""), 4200);
+      return;
+    }
+
+    setSubmittedPosts(nextPosts);
+    setVotes(nextVotes);
+    setNotice("تم حذف المنشور.");
+    window.setTimeout(() => setNotice(""), 4200);
+  }
+
   function castVote(nominee: Nominee) {
     if (!activeMember) {
       setConfirm(null);
@@ -239,8 +292,7 @@ export default function Home() {
     <main>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="شغوف"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شعار شغوف" width={54} height={72} priority /><span>جوائز شغوف</span></a>
-        <nav><a href="#story">عن التحدي</a><a href="#categories">فئات الجوائز</a><a href="#nominees">التصويت</a></nav>
-        <a className="linkedin-mark" href="https://www.linkedin.com/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><Image src="/shaghoof_vote/linkedin-logo.svg" alt="LinkedIn" width={34} height={34}/></a>
+        {/* <nav><a href="#story">عن التحدي</a><a href="#categories">فئات الجوائز</a><a href="#nominees">التصويت</a></nav> */}
         {activeMember ? (
           <div className="account-actions">
             <button className="nav-cta" onClick={() => setShowSubmit(true)}>ضيف منشورك <Upload size={16}/></button>
@@ -258,7 +310,7 @@ export default function Home() {
           <div className="eyebrow"><span className="live-dot"/> SHAGHOOF COMMUNITY AWARDS · 2026</div>
           <h1>صوّتوا <span>لشغفنا</span><b className="title-star">✳</b></h1>
           <p className="hero-lead">12 يوم من النشر، التعلّم والاستمرارية.<br/>وهلأ دوركم تختاروا المنشورات اللي استحقت التميّز.</p>
-          <div className="hero-actions"><a className="primary-btn" href="#categories">اكتشف الجوائز <ArrowLeft size={18}/></a><a className="text-btn" href="#story">احكولنا عن التحدي <ArrowLeft size={16}/></a></div>
+          <div className="hero-actions"><a className="primary-btn" href="#categories">اكتشف الجوائز <ArrowLeft size={18}/></a><a className="text-btn" href="#story">احكولنا عن التحدي <ArrowLeft size={16}/></a><a className="text-btn" href="#streak">أبطال تحدي الاستمرارية <ArrowLeft size={16}/></a></div>
           <div className="hero-meta"><span><Users size={16}/> مجتمع شغوف</span><i/><span><Trophy size={16}/> 7 فئات</span><i/><span><Heart size={16}/> صوتك بيفرق</span></div>
         </div>
         <div className="hero-character"><div className="character-halo"/><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شخصية شغوف" width={290} height={383} priority/><div className="speech-bubble">يلا نحتفل! <span>✦</span></div><div className="floating-chip chip-top">12 يوم من الشغف</div><div className="floating-chip chip-bottom">Your vote matters</div></div>
@@ -269,6 +321,54 @@ export default function Home() {
         <div className="section-kicker">01 / THE STORY</div>
         <div className="story-grid"><div><h2>مو مجرد تحدّي نشر.<br/><span>هاي حكاية استمرارية.</span></h2></div><div className="story-copy"><p>مجتمع شغوف قرر يخوض تحدّي 12 يوم على LinkedIn. كل يوم منشور جديد، فكرة جديدة، وتجربة تنشارك.</p><p>والأحلى؟ إننا ما كنا لحالنا. كنا نشجع بعض، نتابع بعض، ونذكّر بعض إن الاستمرارية بتبدأ بخطوة صغيرة.</p><div className="story-sign">من شغوف، لكل شخص آمن إن صوته يستحق ينسمع. <span>💙</span></div></div></div>
         <div className="stats-strip"><div><strong>12</strong><span>يوم من النشر</span></div><div><strong>01</strong><span>مجتمع واحد</span></div><div><strong>∞</strong><span>أفكار وتجارب</span></div><div className="stats-mascot">✳</div></div>
+      </section>
+
+      <section className="streak-section" id="streak">
+        <div className="section-wrap">
+          <div className="streak-heading">
+            <div className="streak-heading-copy">
+              <div className="section-kicker">12 DAYS · ONE COMMUNITY</div>
+              <h2>أبطال تحدي <span>الاستمرارية</span></h2>
+              <h3 style={{ fontFamily: 'cairo' }} className="streak-title">12 يوماً. 12 منشوراً. شغف واحد لا يتوقف! <Flame size={25} aria-hidden="true"/></h3>
+              <p className="streak-intro">من 20 إلى 31 كانون الأول، 12 يوماً من مشاركة الأفكار والمعرفة وصناعة محتوى قيّم على LinkedIn.</p>
+            </div>
+            <div className="streak-completion"><Flame size={25} aria-hidden="true"/><strong>12 / 12</strong><span>DAYS COMPLETED</span></div>
+          </div>
+          <div className="streak-calendar" aria-label="تقويم الأيام المكتملة من 20 إلى 31 كانون الأول 2026">
+            <div className="calendar-month-heading"><span>DECEMBER</span><strong>2026</strong><small>12 CONSECUTIVE DAYS</small></div>
+            <div className="calendar-weekdays" dir="rtl" aria-hidden="true">
+              {["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"].map((weekday) => <span key={weekday}>{weekday}</span>)}
+            </div>
+            <div className="calendar-days" dir="rtl">
+              <svg className="calendar-connectors" viewBox="0 0 700 230" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M650 58 H50 V172 H650"/>
+              </svg>
+              {streakDates.map(({ day, date }) => (
+                <div className="calendar-day" key={date} aria-label={`December ${day}, completed`}>
+                  <div className="calendar-day-surface">
+                    <span className="calendar-day-number">{day}</span>
+                    <Flame className="calendar-day-flame" size={23} aria-hidden="true"/>
+                    <span className="calendar-day-status">COMPLETED</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* <div className="streak-participants-heading"><span className="section-kicker">THE PEOPLE BEHIND THE STREAK</span><h3>12 طالباً صنعوا الفرق</h3></div>
+          <div className="streak-participant-grid">
+            {streakParticipants.map((participant, index) => (
+              <article className="streak-participant-card" key={participant.url}>
+                <div className="streak-card-top"><span className="streak-card-number">{String(index + 1).padStart(2, "0")}</span><Flame size={16} aria-hidden="true"/></div>
+                <h3 dir="auto">{participant.name}</h3>
+                <a className="streak-profile-link" href={participant.url} target="_blank" rel="noreferrer" aria-label={`LinkedIn profile for ${participant.name}`}>
+                  <Image src="/shaghoof_vote/linkedin-logo.svg" alt="" width={18} height={18}/>
+                  <span>View LinkedIn Profile</span>
+                  <ExternalLink size={13}/>
+                </a>
+              </article>
+            ))}
+          </div> */}
+        </div>
       </section>
 
       <section className="categories-section" id="categories"><div className="section-wrap"><div className="section-heading"><div><div className="section-kicker">02 / THE AWARDS</div><h2>كل شغف إله <span>مساحته.</span></h2><p>اختاروا الفئة، وشوفوا المشاركات المرشّحة إلها.</p></div><div className="category-count"><strong>07</strong><span>AWARD CATEGORIES</span></div></div>
@@ -307,8 +407,8 @@ export default function Home() {
             ) : (
               <form onSubmit={signupAccount}>
                 <p>التسجيل سريع ومطلوب لإضافة تصويتك بشكل مرتب.</p>
-                <label>الاسم<input value={signupForm.name} onChange={(event) => setSignupForm({ ...signupForm, name: event.target.value })} placeholder="اسمك" required/></label>
-                <label>حساب LinkedIn (اختياري)<input value={signupForm.handle} onChange={(event) => setSignupForm({ ...signupForm, handle: event.target.value })} placeholder="layan.dev"/></label>
+                <label>الاسم الكامل<input value={signupForm.name} onChange={(event) => setSignupForm({ ...signupForm, name: event.target.value })} placeholder="اسمك" required/></label>
+                <label>اسمك على LinkedIn<input value={signupForm.handle} onChange={(event) => setSignupForm({ ...signupForm, handle: event.target.value })} placeholder="layan.dev" required/></label>
                 <label>الإيميل (اختياري)<input type="email" value={signupForm.email} onChange={(event) => setSignupForm({ ...signupForm, email: event.target.value })} placeholder="name@email.com"/></label>
                 <button className="primary-btn" type="submit">إنشاء حساب والتصويت <ArrowLeft size={17}/></button>
               </form>
@@ -351,6 +451,17 @@ export default function Home() {
                 <div className="admin-vote-row" key={nominee.id}>
                   <div><strong>{nominee.name}</strong><span>{Array.isArray(nominee.category) ? nominee.category.map((id) => categories.find((item) => item.id === id)?.name).join("، ") : categories.find((item) => item.id === nominee.category)?.name}</span></div>
                   <b>{votes[nominee.id] || 0}</b>
+                </div>
+              ))}
+            </div>
+            <div className="admin-vote-list">
+              <h4>المنشورات المضافة ({submittedPosts.length})</h4>
+              {submittedPosts.length === 0 ? <p>لا توجد منشورات مضافة.</p> : submittedPosts.map((post) => (
+                <div className="admin-vote-row admin-post-row" key={post.id}>
+                  <div><strong>{post.title}</strong><span>{post.name}</span></div>
+                  <button className="admin-delete-post" type="button" onClick={() => deleteSubmittedPost(post)} aria-label={`حذف منشور ${post.title}`}>
+                    <Trash2 size={16}/>
+                  </button>
                 </div>
               ))}
             </div>
