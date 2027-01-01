@@ -1,19 +1,61 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ExternalLink, Flame, Heart, LogIn, Plus, Trash2, Trophy, Upload, Users, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { login, logout, getProfile, getSettings, publishPost, castVote as saveVote, updateUser, setVoting, deletePost } from "../lib/backend";
+import { ArrowLeft, Check, ChevronDown, ExternalLink, Flame, Heart, LogIn, Trash2, Trophy, Upload, Users, X } from "lucide-react";
 import LinkedInPostCard from "../components/posts/LinkedInPostCard";
 import LinkedInPostForm from "../components/posts/LinkedInPostForm";
 import { getLinkedInEmbedUrl, normalizeLinkedInUrl, type PostSubmission } from "../components/posts/linkedin-post";
 
-type Nominee = { id: number; name: string; handle: string; title: string; description: string; category: string | string[]; url: string; visual: string; initials: string; avatarData?: string };
-type RegisteredMember = { name: string; handle: string; email: string };
-type SubmittedPost = Nominee & { memberId: string; postText?: string; imageData?: string };
-type MemberVotes = Record<string, string[]>;
+type Nominee = {
+  id: number; name: string; handle: string; title: string; description: string;
+  category: string | string[]; url: string; visual: string; initials: string;
+  avatarData?: string; postText?: string; imageData?: string;
+};
+type Role = "voter" | "publisher" | "super_admin";
+type RegisteredMember = { id: string; name: string; handle: string; email: string; role: Role; blocked: boolean };
+type PostRow = Omit<Nominee, "avatarData" | "imageData" | "postText"> & {
+  avatarData: string | null; imageData: string | null; postText: string | null;
+};
+type VoteCount = { post_id: number; category: string; vote_count: number | string };
+type VoteRow = { voter_name: string; post_id: number; category: string; created_at: string };
+type AuditRow = { id: number; action: string; target: string | null; created_at: string };
 
-const ADMIN_EMAIL = "zein531246@gmail.com";
-const VOTING_ENABLED = false;
+// The API may limit results per response. Read in stable, ordered batches.
+async function readPages<T>(
+  read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
+): Promise<T[]> {
+  const result: T[] = [];
+  const pageSize = 100;
+  let from = 0;
+  while (true) {
+    const { data, error } = await read(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data?.length) return result;
+    result.push(...data);
+    from += data.length;
+  }
+}
+
+function errorMessage(error: unknown): string {
+  const message = typeof error === "object" && error && "message" in error
+    ? String(error.message) : String(error ?? "");
+  if (/Already voted|duplicate key/i.test(message)) return "هذا الاسم صوّت مسبقاً ضمن هذه الفئة.";
+  if (/Voting closed/i.test(message)) return "التصويت مغلق حالياً.";
+  if (/Invalid name/i.test(message)) return "يرجى كتابة اسم صالح.";
+  if (/Invalid candidate|Post not found/i.test(message)) return "هذا المنشور لم يعد متاحاً.";
+  if (/Invalid login credentials/i.test(message)) return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+  if (/signup(s)? (is |are )?disabled|sign up.*not allowed/i.test(message)) return "التسجيل غير متاح حالياً. تواصل مع الإدارة.";
+  if (/rate limit|too many requests|security purposes/i.test(message)) return "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.";
+  if (/error sending.*email|email address not authorized|email.*not authorized/i.test(message)) return "تعذر إنشاء الحساب. تواصل مع الإدارة للتحقق من إعدادات التسجيل."; 
+  if (/password.*(weak|length|characters|least)/i.test(message)) return "كلمة المرور لا تحقق شروط الأمان المطلوبة.";
+  if (/Email not confirmed|Verified email required/i.test(message)) return "الحساب غير مفعّل بعد. تواصل مع الإدارة.";
+  if (/User already registered/i.test(message)) return "يوجد حساب بهذا البريد. سجّل الدخول أو تواصل مع الإدارة."; 
+  if (/Not authorized|permission denied|row-level security|protected/i.test(message)) return "لا تملك الصلاحية اللازمة لتنفيذ هذه العملية.";
+  return "تعذر تنفيذ العملية. تحقق من الاتصال وحاول مجدداً.";
+}
 
 const categories = [
   { id: "post", name: "أفضل منشور", en: "BEST POST", description: "منشور متكامل جمع بين الفكرة والمحتوى وطريقة التقديم.", color: "blue", icon: "✦" },
@@ -23,17 +65,6 @@ const categories = [
   { id: "idea", name: "الفكرة الأكثر إبداعاً", en: "MOST CREATIVE IDEA", description: "زاوية مختلفة وفكرة تستحق التوقف عندها.", color: "sky", icon: "✳" },
   { id: "value", name: "الأكثر قيمة وفائدة", en: "MOST VALUABLE", description: "محتوى يترك لدى القارئ معرفة قابلة للاستخدام.", color: "navy", icon: "⌘" },
   { id: "impact", name: "صانع الأثر", en: "IMPACT MAKER", description: "منشور فتح نقاشاً أو ترك أثراً واضحاً.", color: "blue", icon: "♡" },
-];
-
-const nominees: Nominee[] = [
-  // { id: 1, name: "ليان أحمد", handle: "layan.dev", title: "أول خطوة بمجال البرمجة", description: "تجربة شخصية عن بداية الطريق، وكيف تتحول الحيرة إلى خطة واضحة.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#8bd5eb)", initials: "ل" },
-  // { id: 2, name: "عمر خالد", handle: "omar.codes", title: "شو تعلمت من أول مشروع؟", description: "دروس عملية من تجربة بناء مشروع حقيقي للمرة الأولى.", category: "post", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#1aa8d3)", initials: "ع" },
-  // { id: 3, name: "سارة محمود", handle: "sara.ui", title: "التصميم مو ألوان وبس", description: "تصميم بصري يشرح الفكرة قبل أن يبدأ القارئ بالقراءة.", category: "visual", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ff6f91,#ffc83d)", initials: "س" },
-  // { id: 4, name: "محمد ياسين", handle: "m.yaseen", title: "خليني اسألك سؤال...", description: "افتتاحية بسيطة جعلت القارئ يعيد التفكير بمفهوم التعلم.", category: "hook", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#ffc83d,#fff0b5)", initials: "م" },
-  // { id: 5, name: "نور الحسن", handle: "nour.learns", title: "من أول محاولة إلى أول إنجاز", description: "قصة صادقة عن المحاولات الصغيرة التي صنعت فرقاً.", category: "story", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#35d6a5,#bde9f7)", initials: "ن" },
-  // { id: 6, name: "كريم مصطفى", handle: "karim.builds", title: "فكرة مشروع من مشكلة يومية", description: "تحويل مشكلة بسيطة إلى فكرة قابلة للتنفيذ.", category: "idea", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#bde9f7,#1aa8d3)", initials: "ك" },
-  // { id: 7, name: "ريم علي", handle: "reem.tech", title: "أدوات مجانية وفرت علي وقت", description: "مجموعة أدوات مع شرح متى ولماذا نستخدم كل واحدة.", category: "value", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#0b2540,#315b7c)", initials: "ر" },
-  // { id: 8, name: "عبدالله عمر", handle: "abdullah.dev", title: "خلينا نتعلم مع بعض", description: "منشور شجع المبتدئين على مشاركة تجاربهم والتواصل.", category: "impact", url: "https://www.linkedin.com/", visual: "linear-gradient(135deg,#d9f3fb,#35d6a5)", initials: "ع" },
 ];
 
 const slides = [
@@ -76,212 +107,377 @@ const streakDates = [
 export default function Home() {
   const [slide, setSlide] = useState(0);
   const [activeCategory, setActiveCategory] = useState("post");
-  const [votes, setVotes] = useState<Record<string, number>>({});
-  const [confirm, setConfirm] = useState<Nominee | null>(null);
+  const [counts, setCounts] = useState<VoteCount[]>([]);
+  const [confirm, setConfirm] = useState<{ nominee: Nominee; category: string } | null>(null);
+  const [voterName, setVoterName] = useState("");
+  const [lastVoteCategory, setLastVoteCategory] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [showIntro, setShowIntro] = useState(true);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [registeredMembers, setRegisteredMembers] = useState<RegisteredMember[]>([]);
-  const [submittedPosts, setSubmittedPosts] = useState<SubmittedPost[]>([]);
+  const [submittedPosts, setSubmittedPosts] = useState<Nominee[]>([]);
   const [activeMember, setActiveMember] = useState<RegisteredMember | null>(null);
+  const [sessionUserId, setSessionUserId] = useState<string | null | undefined>(undefined);
   const [showLogin, setShowLogin] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [loginValue, setLoginValue] = useState("");
-  const [loginMode, setLoginMode] = useState<"login" | "signup">("login");
-  const [signupForm, setSignupForm] = useState({ name: "", handle: "", email: "" });
-  const [memberVotes, setMemberVotes] = useState<MemberVotes>({});
-  const [adminMember, setAdminMember] = useState({ name: "", handle: "", email: "" });
+  const [password, setPassword] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [signupName, setSignupName] = useState("");
+  const [signupHandle, setSignupHandle] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [signupInfo, setSignupInfo] = useState("");
+  const [votingEnabled, setVotingEnabled] = useState(false);
+  const [publicLoading, setPublicLoading] = useState(true);
+  const [publicError, setPublicError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const actionLock = useRef(false);
+  const publicVersion = useRef(0);
+  const [adminRevision, setAdminRevision] = useState(0);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState("");
+  const [allVotes, setAllVotes] = useState<VoteRow[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
+  const [votePage, setVotePage] = useState(0);
+  const currentMember = activeMember?.id === sessionUserId ? activeMember : null;
+  const isAdmin = currentMember?.role === "super_admin" && !currentMember.blocked;
+  const canPublish = Boolean(currentMember && !currentMember.blocked &&
+    (currentMember.role === "publisher" || currentMember.role === "super_admin"));
   const active = categories.find((item) => item.id === activeCategory)!;
-  const isAdmin = normalizeAccount(activeMember?.email || "") === ADMIN_EMAIL;
-  const activeMemberId = activeMember ? (activeMember.email || activeMember.handle) : "";
-  const memberVotedCategories = activeMemberId ? (memberVotes[activeMemberId] || []) : [];
-  const voted = memberVotedCategories;
-  const visibleNominees = useMemo(
-    () => [...nominees, ...submittedPosts].filter((item) =>
-      Array.isArray(item.category) ? item.category.includes(activeCategory) : item.category === activeCategory
-    ),
-    [activeCategory, submittedPosts]
-  );
+  const visibleNominees = useMemo(() => submittedPosts.filter((item) =>
+    Array.isArray(item.category) ? item.category.includes(activeCategory) : item.category === activeCategory
+  ), [activeCategory, submittedPosts]);
+  const totalVotes = counts.reduce((sum, row) => sum + Number(row.vote_count), 0);
+  const categoryName = (id: string) => categories.find((item) => item.id === id)?.name || id;
+  const voteCountsByPost = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const row of counts) result[`${row.post_id}:${row.category}`] = Number(row.vote_count);
+    return result;
+  }, [counts]);
 
-  useEffect(() => {
-    const storedMembers = window.localStorage.getItem("shaghoof_registered_members");
-    const storedPosts = window.localStorage.getItem("shaghoof_submitted_posts");
-    const storedMember = window.localStorage.getItem("shaghoof_active_member");
-    const storedVotes = window.localStorage.getItem("shaghoof_votes");
-    const storedMemberVotes = window.localStorage.getItem("shaghoof_member_votes");
-    const members: RegisteredMember[] = storedMembers ? JSON.parse(storedMembers) : [];
-    const hasAdmin = members.some((item) => normalizeAccount(item.email) === ADMIN_EMAIL);
-    const nextMembers = hasAdmin
-      ? members
-      : [{ name: "Zein", handle: "zein", email: ADMIN_EMAIL }, ...members];
-    setRegisteredMembers(nextMembers);
-    window.localStorage.setItem("shaghoof_registered_members", JSON.stringify(nextMembers));
-    if (storedPosts) setSubmittedPosts(JSON.parse(storedPosts));
-    if (storedMember) setActiveMember(JSON.parse(storedMember));
-    if (storedVotes) setVotes(JSON.parse(storedVotes));
-    if (storedMemberVotes) setMemberVotes(JSON.parse(storedMemberVotes));
+  const refreshPublic = useCallback(async () => {
+    const version = ++publicVersion.current;
+    try {
+      const [settings, posts, results] = await Promise.all([
+        getSettings(),
+        readPages<PostRow>((from, to) => supabase.from("posts").select("*")
+          .order("id", { ascending: false }).range(from, to)),
+        readPages<VoteCount>((from, to) => supabase.rpc("get_vote_counts")
+          .order("post_id").order("category").range(from, to)),
+      ]);
+      if (version !== publicVersion.current) return false;
+      setVotingEnabled(settings?.voting_open === true);
+      setSubmittedPosts(posts.map((post) => ({
+        ...post, avatarData: post.avatarData ?? undefined,
+        imageData: post.imageData ?? undefined, postText: post.postText ?? undefined,
+      })));
+      setCounts(results);
+      setPublicError("");
+      return true;
+    } catch (error) {
+      if (version === publicVersion.current) {
+        setVotingEnabled(false);
+        setPublicError(errorMessage(error));
+      }
+      return false;
+    } finally {
+      if (version === publicVersion.current) setPublicLoading(false);
+    }
   }, []);
 
-  function saveMembers(members: RegisteredMember[]) {
-    setRegisteredMembers(members);
-    window.localStorage.setItem("shaghoof_registered_members", JSON.stringify(members));
+  useEffect(() => {
+    void refreshPublic();
+    const onFocus = () => { if (!actionLock.current) void refreshPublic(); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      ++publicVersion.current;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refreshPublic]);
+
+  // Supabase owns the session. Never infer authorization from a local email.
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSessionUserId(session?.user.id ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setActiveMember(null);
+    setShowAdmin(false);
+    setShowSubmit(false);
+    setRegisteredMembers([]);
+    setAllVotes([]);
+    setAuditLogs([]);
+    if (sessionUserId) {
+      getProfile().then((profile) => {
+        if (cancelled) return;
+        if (!profile || profile.id !== sessionUserId) {
+          setNotice("تعذر تحميل بيانات الحساب. سجّل الخروج وحاول مجدداً.");
+          return;
+        }
+        setActiveMember(profile as RegisteredMember);
+        if (profile.blocked) setNotice("هذا الحساب محظور من النشر والإدارة.");
+        else if (profile.role === "voter") setNotice("حسابك بانتظار موافقة الإدارة على النشر.");
+      }).catch((error: unknown) => {
+        if (!cancelled) setNotice(errorMessage(error));
+      });
+    }
+    return () => { cancelled = true; };
+  }, [sessionUserId]);
+
+  useEffect(() => {
+    if (!showAdmin || !isAdmin) return;
+    let cancelled = false;
+    setAdminLoading(true);
+    setAdminError("");
+    setVotePage(0);
+    Promise.all([
+      readPages<RegisteredMember>((from, to) => supabase.from("profiles").select("*")
+        .order("id").range(from, to)),
+      readPages<VoteRow>((from, to) => supabase.from("votes").select("voter_name,post_id,category,created_at")
+        .order("created_at", { ascending: false }).order("voter_key").order("category").range(from, to)),
+      supabase.from("audit_logs").select("id,action,target,created_at")
+        .order("id", { ascending: false }).limit(50).then(({ data, error }) => {
+          if (error) throw error;
+          return (data || []) as AuditRow[];
+        }),
+    ]).then(([members, votes, logs]) => {
+      if (cancelled) return;
+      setRegisteredMembers(members);
+      setAllVotes(votes);
+      setAuditLogs(logs);
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setRegisteredMembers([]);
+      setAllVotes([]);
+      setAuditLogs([]);
+      setAdminError(errorMessage(error));
+    }).finally(() => {
+      if (!cancelled) setAdminLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [showAdmin, isAdmin, adminRevision]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  async function runAction(action: () => Promise<void>) {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      await action();
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      actionLock.current = false;
+      setBusy(false);
+    }
   }
 
-  function normalizeAccount(value: string) {
-    return value.trim().toLowerCase().replace(/^@/, "").replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, "").replace(/\/$/, "");
+  async function refreshAfter(message: string) {
+    const refreshed = await refreshPublic();
+    setAdminRevision((value) => value + 1);
+    setNotice(refreshed ? message : `${message} تعذر تحديث العرض، أعد تحميل الصفحة.`);
+  }
+
+  function switchAuthMode(mode: "login" | "signup") {
+    if (busy) return;
+    setAuthMode(mode);
+    setPassword("");
+    setConfirmPassword("");
+    setSignupInfo("");
+    setNotice("");
+  }
+
+  function closeAuth() {
+    if (busy) return;
+    setShowLogin(false);
+    setPassword("");
+    setConfirmPassword("");
+    setSignupInfo("");
+  }
+
+  function signupPublisher(event: React.FormEvent) {
+    event.preventDefault();
+    const name = signupName.trim();
+    const handle = signupHandle.trim()
+      .replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//i, "")
+      .replace(/^@/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    const email = loginValue.trim().toLowerCase();
+    if (!name || name.length > 100 || !handle || handle.length > 100 || /[\s/<>]/.test(handle)) {
+      setNotice("أدخل اسمك وحساب LinkedIn بشكل صحيح.");
+      return;
+    }
+    if (password.length < 8) {
+      setNotice("استخدم كلمة مرور لا تقل عن 8 أحرف.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setNotice("كلمتا المرور غير متطابقتين.");
+      return;
+    }
+    void runAction(async () => {
+      // The database trigger controls the role. Never send publisher/admin as metadata.
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { name, handle },
+        },
+      });
+      if (error) throw error;
+      setPassword("");
+      setConfirmPassword("");
+      setSignupName("");
+      setSignupHandle("");
+      setAuthMode("login");
+      if (data.session) {
+        setShowLogin(false);
+        setNotice("تم إنشاء الحساب. النشر متاح بعد موافقة الإدارة.");
+      } else {
+        // With confirmation disabled a successful new signup normally has a session.
+        setSignupInfo("حاول تسجيل الدخول. إذا تعذر الدخول، تواصل مع الإدارة للتحقق من إعدادات التسجيل.");
+      }
+    });
+  }
+
+  function refreshPublisherStatus() {
+    if (!sessionUserId) return;
+    const expectedId = sessionUserId;
+    void runAction(async () => {
+      const profile = await getProfile();
+      if (!profile || profile.id !== expectedId) {
+        setActiveMember(null);
+        setNotice("تعذر تحميل حالة الحساب. سجّل الدخول مجدداً.");
+        return;
+      }
+      setActiveMember(profile as RegisteredMember);
+      if (profile.blocked) setNotice("الحساب محظور من النشر.");
+      else if (profile.role === "publisher" || profile.role === "super_admin") setNotice("تم تفعيل صلاحية النشر.");
+      else setNotice("طلب النشر ما زال بانتظار موافقة الإدارة.");
+    });
   }
 
   function loginMember(event: React.FormEvent) {
     event.preventDefault();
-    const loginKey = normalizeAccount(loginValue);
-    const member = registeredMembers.find((item) =>
-      normalizeAccount(item.handle) === loginKey || normalizeAccount(item.email) === loginKey
-    );
-    if (!member) {
-      setNotice("الحساب غير مسجل. اختر إنشاء حساب جديد للمتابعة.");
-      window.setTimeout(() => setNotice(""), 4200);
-      return;
-    }
-    setActiveMember(member);
-    window.localStorage.setItem("shaghoof_active_member", JSON.stringify(member));
-    setShowLogin(false);
-    setLoginValue("");
-    setNotice(`أهلاً وسهلاً بضيفنا الحبيب ${member.name} 💙`);
-    window.setTimeout(() => setNotice(""), 4200);
-  }
-
-  function signupAccount(event: React.FormEvent) {
-    event.preventDefault();
-    const name = signupForm.name.trim();
-    const handle = normalizeAccount(signupForm.handle);
-    const email = normalizeAccount(signupForm.email);
-    if (!name || (!handle && !email)) return;
-    const existing = registeredMembers.find((item) =>
-      (handle && normalizeAccount(item.handle) === handle) ||
-      (email && normalizeAccount(item.email) === email)
-    );
-    const member = existing || { name, handle, email };
-    if (!existing) saveMembers([...registeredMembers, member]);
-    setActiveMember(member);
-    window.localStorage.setItem("shaghoof_active_member", JSON.stringify(member));
-    setShowLogin(false);
-    setSignupForm({ name: "", handle: "", email: "" });
-    setNotice(`أهلاً وسهلاً بضيفنا الحبيب ${member.name} 💙`);
-    window.setTimeout(() => setNotice(""), 4200);
+    void runAction(async () => {
+      await login(loginValue.trim(), password);
+      setPassword("");
+      setLoginValue("");
+      setConfirmPassword("");
+      setSignupInfo("");
+      setShowLogin(false);
+      setNotice("تم تسجيل الدخول.");
+    });
   }
 
   function logoutMember() {
-    setActiveMember(null);
-    window.localStorage.removeItem("shaghoof_active_member");
-  }
-
-  function addRegisteredMember(event: React.FormEvent) {
-    event.preventDefault();
-    const name = adminMember.name.trim();
-    const handle = normalizeAccount(adminMember.handle);
-    const email = normalizeAccount(adminMember.email);
-    if (!name || (!handle && !email)) return;
-    if (registeredMembers.some((item) => normalizeAccount(item.handle) === handle || normalizeAccount(item.email) === email)) {
-      setNotice("هذا الحساب مسجل بالفعل.");
-      window.setTimeout(() => setNotice(""), 4200);
-      return;
-    }
-    saveMembers([...registeredMembers, { name, handle, email }]);
-    setAdminMember({ name: "", handle: "", email: "" });
-  }
-
-  function removeRegisteredMember(member: RegisteredMember) {
-    if (normalizeAccount(member.email) === ADMIN_EMAIL) return;
-    saveMembers(registeredMembers.filter((item) => item.email !== member.email || item.handle !== member.handle));
+    void runAction(async () => {
+      await logout();
+      setSessionUserId(null);
+      setActiveMember(null);
+      setShowAdmin(false);
+      setShowSubmit(false);
+      setRegisteredMembers([]);
+      setAllVotes([]);
+      setAuditLogs([]);
+      setNotice("تم تسجيل الخروج.");
+    });
   }
 
   function submitPost(submission: PostSubmission) {
-    if (!activeMember) return;
+    if (!canPublish || actionLock.current) return;
     const title = submission.title.trim();
     const url = normalizeLinkedInUrl(submission.url);
-    if (!title || !url) {
-      setNotice("تحقق من عنوان المنشور ورابط LinkedIn.");
+    if (!title || !url || !submission.categories.length ||
+        submission.categories.some((id) => !categories.some((item) => item.id === id))) {
+      setNotice("تحقق من عنوان المنشور ورابط LinkedIn والفئات.");
       return;
     }
     if (!getLinkedInEmbedUrl(url) && !submission.postText.trim() && !submission.imageData) {
       setNotice("أضف نص المنشور أو صورته لأن التضمين الرسمي غير متاح لهذا الرابط.");
       return;
     }
-    const nextPost: SubmittedPost = {
-      id: Math.max(0, ...nominees.map((item) => item.id), ...submittedPosts.map((item) => item.id)) + 1,
-      name: activeMember.name,
-      handle: activeMember.handle,
-      title,
-      description: submission.description.trim() || "منشور مضاف من أحد أعضاء مجتمع شغوف.",
-      category: submission.categories,
-      url,
-      visual: "linear-gradient(135deg,#d9f3fb,#35d6a5)",
-      initials: activeMember.name.trim().charAt(0),
-      memberId: activeMember.email || activeMember.handle,
-      avatarData: submission.avatarData || undefined,
-      postText: submission.postText.trim(),
-      imageData: submission.imageData || undefined,
-    };
-    const nextPosts = [...submittedPosts, nextPost];
-    try {
-      window.localStorage.setItem("shaghoof_submitted_posts", JSON.stringify(nextPosts));
-    } catch (error) {
-      console.error("Unable to save submitted LinkedIn post", error);
-      setNotice("تعذر حفظ المنشور في مساحة المتصفح. جرّب صورة أصغر أو أزل بيانات قديمة.");
+    if (title.length > 200 || (submission.avatarData || "").length > 3000000 ||
+        (submission.imageData || "").length > 6000000 || submission.postText.length > 20000) {
+      setNotice("العنوان أو النص أو الصورة يتجاوز الحد المسموح. اختر صورة أصغر أو اختصر النص.");
       return;
     }
-    setSubmittedPosts(nextPosts);
-    setShowSubmit(false);
-    setActiveCategory(submission.categories[0]);
-    setNotice("تم رفع منشورك وإضافته إلى المرشحين 💙");
-    window.setTimeout(() => setNotice(""), 4200);
+    void runAction(async () => {
+      await publishPost({
+        ...submission, title, url,
+        description: submission.description.trim() || "منشور مضاف من أحد أعضاء مجتمع شغوف.",
+        postText: submission.postText.trim(),
+      });
+      setShowSubmit(false);
+      setActiveCategory(submission.categories[0]);
+      await refreshAfter("تم رفع منشورك وإضافته إلى المرشحين 💙");
+    });
   }
 
-  function deleteSubmittedPost(post: SubmittedPost) {
-    if (!isAdmin || !window.confirm(`هل تريد حذف منشور "${post.title}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+  function changeMember(member: RegisteredMember, role: "voter" | "publisher", blocked: boolean) {
+    if (!isAdmin || member.role === "super_admin") return;
+    void runAction(async () => {
+      await updateUser(member.id, role, blocked);
+      setRegisteredMembers((previous) => previous.map((item) =>
+        item.id === member.id ? { ...item, role, blocked } : item));
+      setAdminRevision((value) => value + 1);
+      setNotice("تم تحديث صلاحيات الحساب.");
+    });
+  }
 
-    const nextPosts = submittedPosts.filter((item) => item.id !== post.id);
-    const nextVotes = { ...votes };
-    delete nextVotes[post.id];
+  function toggleVoting() {
+    if (!isAdmin || publicError || publicLoading) return;
+    const next = !votingEnabled;
+    if (!window.confirm(next ? "هل تريد فتح التصويت للزوار؟" : "هل تريد إغلاق التصويت؟")) return;
+    void runAction(async () => {
+      await setVoting(next);
+      setVotingEnabled(next);
+      await refreshAfter(next ? "تم فتح التصويت." : "تم إغلاق التصويت.");
+    });
+  }
 
-    try {
-      window.localStorage.setItem("shaghoof_submitted_posts", JSON.stringify(nextPosts));
-      window.localStorage.setItem("shaghoof_votes", JSON.stringify(nextVotes));
-    } catch (error) {
-      console.error("Unable to delete submitted LinkedIn post", error);
-      setNotice("تعذر حذف المنشور. حاول مرة أخرى.");
-      window.setTimeout(() => setNotice(""), 4200);
+  function deleteSubmittedPost(post: Nominee) {
+    if (!isAdmin || !window.confirm(`هل تريد حذف منشور "${post.title}"؟ سيُحذف معه جميع أصواته نهائياً.`)) return;
+    void runAction(async () => {
+      await deletePost(post.id);
+      setSubmittedPosts((previous) => previous.filter((item) => item.id !== post.id));
+      setCounts((previous) => previous.filter((item) => item.post_id !== post.id));
+      await refreshAfter("تم حذف المنشور وأصواته.");
+    });
+  }
+
+  function openVote(nominee: Nominee) {
+    if (!votingEnabled || busy || publicError) return;
+    setVoterName("");
+    setConfirm({ nominee, category: activeCategory });
+  }
+
+  function submitVote(event: React.FormEvent) {
+    event.preventDefault();
+    if (!confirm || !votingEnabled) return;
+    const name = voterName.trim().replace(/\s+/g, " ");
+    if (name.length < 1 || name.length > 100) {
+      setNotice("يرجى كتابة اسم صالح.");
       return;
     }
-
-    setSubmittedPosts(nextPosts);
-    setVotes(nextVotes);
-    setNotice("تم حذف المنشور.");
-    window.setTimeout(() => setNotice(""), 4200);
-  }
-
-  function castVote(nominee: Nominee) {
-    if (!VOTING_ENABLED) return;
-    if (!activeMember) {
+    const selection = confirm;
+    void runAction(async () => {
+      await saveVote(selection.nominee.id, selection.category, name);
+      setLastVoteCategory(selection.category);
       setConfirm(null);
-      setLoginMode("signup");
-      setShowLogin(true);
-      return;
-    }
-    if (voted.includes(activeCategory)) return;
-    const nextVotes = { ...votes, [nominee.id]: (votes[nominee.id] || 0) + 1 };
-    const nextMemberVotes = {
-      ...memberVotes,
-      [activeMemberId]: [...(memberVotes[activeMemberId] || []), activeCategory],
-    };
-    setVotes(nextVotes);
-    setMemberVotes(nextMemberVotes);
-    window.localStorage.setItem("shaghoof_votes", JSON.stringify(nextVotes));
-    window.localStorage.setItem("shaghoof_member_votes", JSON.stringify(nextMemberVotes));
-    setConfirm(null);
-    setNotice(`تم تسجيل صوتك لـ ${nominee.name} في فئة ${active.name} 💙`);
-    window.setTimeout(() => setNotice(""), 4200);
+      setVoterName("");
+      await refreshAfter(`تم تسجيل صوتك لـ ${selection.nominee.name} في فئة ${categoryName(selection.category)} 💙`);
+    });
   }
 
   function chooseCategory(id: string) {
@@ -295,14 +491,15 @@ export default function Home() {
       <header className="topbar">
         <a className="brand" href="#top" aria-label="شغوف"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شعار شغوف" width={54} height={72} priority /><span>جوائز شغوف</span></a>
         {/* <nav><a href="#story">عن التحدي</a><a href="#categories">فئات الجوائز</a><a href="#nominees">التصويت</a></nav> */}
-        {activeMember ? (
+        {sessionUserId ? (
           <div className="account-actions">
-            <button className="nav-cta" onClick={() => setShowSubmit(true)}>ضيف منشورك <Upload size={16}/></button>
+            {canPublish && <button className="nav-cta" onClick={() => setShowSubmit(true)}>ضيف منشورك <Upload size={16}/></button>}
             {isAdmin && <button className="admin-nav-button" onClick={() => setShowAdmin(true)}>إدارة الحسابات</button>}
-            <button className="account-button" onClick={logoutMember} title="تسجيل الخروج">{activeMember.name}</button>
+            {currentMember && !canPublish && <button className="admin-nav-button" type="button" disabled={busy} onClick={refreshPublisherStatus} title="تحديث حالة طلب النشر">{currentMember.blocked ? "الحساب محظور · تحديث" : "بانتظار الموافقة · تحديث"}</button>}
+            <button className="account-button" onClick={logoutMember} disabled={busy} title="تسجيل الخروج">{currentMember?.name || "تسجيل الخروج"}</button>
           </div>
         ) : (
-          <button className="nav-cta" onClick={() => setShowLogin(true)}>تسجيل الدخول <LogIn size={16}/></button>
+          <button className="nav-cta" onClick={() => { switchAuthMode("login"); setShowLogin(true); }} disabled={sessionUserId === undefined || busy}>دخول / تسجيل <LogIn size={16}/></button>
         )}
       </header>
 
@@ -378,101 +575,160 @@ export default function Home() {
         {!showAllCategories && <button className="show-more" onClick={() => setShowAllCategories(true)}>عرض كل الفئات <ChevronDown size={17}/></button>}
       </div></section>
 
-      <section className="nominees-section section-wrap" id="nominees"><div className="section-kicker">03 / THE NOMINEES</div><div className="section-heading nominees-heading"><div><h2>مين بياخد <span>الجائزة؟</span></h2><p>تصفّحوا المشاركات وصوّتوا للمنشور اللي عجبكم.</p></div><div className="voting-note"><span className="note-dot"/> صوت واحد لكل فئة</div></div>
+      <section className="nominees-section section-wrap" id="nominees"><div className="section-kicker">03 / THE NOMINEES</div><div className="section-heading nominees-heading"><div><h2>مين بياخد <span>الجائزة؟</span></h2><p>تصفّحوا المشاركات وصوّتوا للمنشور اللي عجبكم.</p></div><div className="voting-note"><span className="note-dot"/> صوت واحد لكل اسم في كل فئة</div></div>
         <div className="category-tabs">{categories.map((category) => <button key={category.id} className={activeCategory === category.id ? "active" : ""} onClick={() => setActiveCategory(category.id)}>{category.name}</button>)}</div>
         <div className="active-category-info"><div><span>{active.en}</span><h3>{active.name}</h3><p>{active.description}</p></div><div className="nominee-total">{visibleNominees.length.toString().padStart(2, "0")} <small>مرشحين</small></div></div>
-        <div className="nominee-grid">{visibleNominees.map((nominee) => <LinkedInPostCard key={nominee.id} post={nominee}><button className={`vote-btn ${voted.includes(activeCategory) ? "voted" : ""}`} onClick={() => activeMember ? setConfirm(nominee) : (setLoginMode("signup"), setShowLogin(true))} disabled={!VOTING_ENABLED || voted.includes(activeCategory)}>{voted.includes(activeCategory) ? <><Check size={16}/> تم التصويت</> : VOTING_ENABLED ? <>صوّت لهذا المنشور <Heart size={16}/></> : <>التصويت مغلق حالياً <Heart size={16}/></>}</button></LinkedInPostCard>)}</div>
-        {visibleNominees.length === 0 && <div className="empty-state">قريباً رح نضيف المرشحين لهالفئة. خليك قريب 💙</div>}
-        {voted.includes(activeCategory) && <div className="voted-banner"><Check size={18}/> شكراً! تم تسجيل صوتك في فئة {active.name}. <button onClick={() => setActiveCategory(categories.find((item) => !voted.includes(item.id))?.id || "post")}>صوّت بفئة ثانية <ArrowLeft size={15}/></button></div>}
+        {publicError && <div className="empty-state" role="alert">{publicError} <button className="show-more" onClick={() => void refreshPublic()}>إعادة المحاولة</button></div>}
+        {publicLoading && <div className="empty-state">جاري تحميل المنشورات…</div>}
+        <div className="nominee-grid">{visibleNominees.map((nominee) => (
+          <LinkedInPostCard key={nominee.id} post={nominee}>
+            <button className="vote-btn" onClick={() => openVote(nominee)} disabled={!votingEnabled || busy || Boolean(publicError)}>
+              {votingEnabled ? <>صوّت لهذا المنشور <Heart size={16}/></> : <>التصويت مغلق حالياً <Heart size={16}/></>}
+            </button>
+          </LinkedInPostCard>
+        ))}</div>
+        {!publicLoading && !publicError && visibleNominees.length === 0 && <div className="empty-state">قريباً رح نضيف المرشحين لهالفئة. خليك قريب 💙</div>}
+        {lastVoteCategory === activeCategory && <div className="voted-banner"><Check size={18}/> شكراً! تم تسجيل صوتك في فئة {active.name}. <button onClick={() => setActiveCategory(categories[(categories.findIndex((item) => item.id === activeCategory) + 1) % categories.length].id)}>صوّت بفئة ثانية <ArrowLeft size={15}/></button></div>}
       </section>
 
       <section className="closing-section"><div className="closing-inner"><div className="closing-spark">✳</div><div className="section-kicker">ONE COMMUNITY · MANY STORIES</div><h2>كل منشور وراه<br/><span>شغف حقيقي.</span></h2><p>شكراً لأنكم كنتوا جزء من رحلتنا، وصوتكم جزء من احتفالنا.</p><a className="primary-btn light" href="#categories">ارجع لفئات الجوائز <ArrowLeft size={18}/></a><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={105} height={139}/></div></section>
       <footer><div className="footer-brand"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={36} height={48}/><span>شغوف</span></div><span>صُنع بشغف من مجتمع شغوف © 2026</span><div className="footer-actions">{isAdmin && <button onClick={() => setShowAdmin(true)}>إدارة الحسابات</button>}<a href="#top">للأعلى ↑</a></div></footer>
 
-      {showLogin && (
-        <div className="modal-backdrop" onClick={() => setShowLogin(false)}>
-          <div className="account-modal" onClick={(event) => event.stopPropagation()}>
-            <button className="modal-close" onClick={() => setShowLogin(false)} aria-label="إغلاق"><X size={19}/></button>
+      {showLogin && !sessionUserId && (
+        <div className="modal-backdrop" onClick={closeAuth}>
+          <div className="account-modal" role="dialog" aria-modal="true" aria-label={authMode === "signup" ? "طلب حساب ناشر" : "تسجيل الدخول"} onClick={(event) => event.stopPropagation()}>
+            <button className="modal-close" disabled={busy} onClick={closeAuth} aria-label="إغلاق"><X size={19}/></button>
             <div className="modal-icon"><LogIn size={25}/></div>
             <div className="section-kicker">SHAGHOOF MEMBERS</div>
-            <h3>{loginMode === "signup" ? "سجّل حسابك الجديد" : "تسجيل الدخول"}</h3>
+            <h3>{authMode === "signup" ? "إنشاء حساب ناشر" : "تسجيل الدخول"}</h3>
             <div className="login-tabs">
-              <button type="button" className={loginMode === "login" ? "active" : ""} onClick={() => setLoginMode("login")}>لدي حساب</button>
-              <button type="button" className={loginMode === "signup" ? "active" : ""} onClick={() => setLoginMode("signup")}>حساب جديد</button>
+              <button type="button" className={authMode === "login" ? "active" : ""} disabled={busy} onClick={() => switchAuthMode("login")}>لدي حساب</button>
+              <button type="button" className={authMode === "signup" ? "active" : ""} disabled={busy} onClick={() => switchAuthMode("signup")}>حساب ناشر جديد</button>
             </div>
-            {loginMode === "login" ? (
+            {signupInfo && <p role="status">{signupInfo}</p>}
+            {authMode === "login" ? (
               <form onSubmit={loginMember}>
-                <p>أدخل الإيميل أو اسم حساب LinkedIn المسجل لديك.</p>
-                <label>الإيميل أو حساب LinkedIn<input value={loginValue} onChange={(event) => setLoginValue(event.target.value)} placeholder="name@email.com أو layan.dev" required/></label>
-                <button className="primary-btn" type="submit">تسجيل الدخول <ArrowLeft size={17}/></button>
+                <p>تسجيل الدخول مخصص للإدارة والناشرين. التصويت متاح للجميع دون حساب.</p>
+                <label>البريد الإلكتروني<input type="email" autoComplete="email" value={loginValue} onChange={(event) => setLoginValue(event.target.value)} placeholder="name@email.com" required disabled={busy}/></label>
+                <label>كلمة المرور<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={busy}/></label>
+                <button className="primary-btn" type="submit" disabled={busy}>{busy ? "جاري تسجيل الدخول…" : "تسجيل الدخول"} <ArrowLeft size={17}/></button>
               </form>
             ) : (
-              <form onSubmit={signupAccount}>
-                <p>التسجيل سريع ومطلوب لإضافة تصويتك بشكل مرتب.</p>
-                <label>الاسم الكامل<input value={signupForm.name} onChange={(event) => setSignupForm({ ...signupForm, name: event.target.value })} placeholder="اسمك" required/></label>
-                <label>اسمك على LinkedIn<input value={signupForm.handle} onChange={(event) => setSignupForm({ ...signupForm, handle: event.target.value })} placeholder="layan.dev" required/></label>
-                <label>الإيميل (اختياري)<input type="email" value={signupForm.email} onChange={(event) => setSignupForm({ ...signupForm, email: event.target.value })} placeholder="name@email.com"/></label>
-                <button className="primary-btn" type="submit">إنشاء حساب والتصويت <ArrowLeft size={17}/></button>
+              <form onSubmit={signupPublisher}>
+                <p>أنشئ حسابك ثم انتظر موافقة الإدارة لتفعيل صلاحية نشر المشاركات.</p>
+                <label>الاسم الكامل<input value={signupName} onChange={(event) => setSignupName(event.target.value)} autoComplete="name" placeholder="اسمك" maxLength={100} required disabled={busy}/></label>
+                <label>اسم حسابك على LinkedIn<input value={signupHandle} onChange={(event) => setSignupHandle(event.target.value)} placeholder="مثال: shaghoof" maxLength={200} required disabled={busy}/></label>
+                <label>البريد الإلكتروني<input type="email" autoComplete="email" value={loginValue} onChange={(event) => setLoginValue(event.target.value)} placeholder="name@email.com" required disabled={busy}/></label>
+                <label>كلمة المرور<input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required disabled={busy}/></label>
+                <label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} required disabled={busy}/></label>
+                <button className="primary-btn" type="submit" disabled={busy}>{busy ? "جاري إرسال الطلب…" : "إنشاء حساب ناشر"} <ArrowLeft size={17}/></button>
               </form>
             )}
           </div>
         </div>
       )}
 
-      {showSubmit && activeMember && <div className="modal-backdrop" onClick={() => setShowSubmit(false)}><div className="account-modal submit-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setShowSubmit(false)} aria-label="إغلاق"><X size={19}/></button><div className="modal-icon"><Upload size={25}/></div><div className="section-kicker">ADD YOUR POST</div><h3>ضيف منشورك</h3><LinkedInPostForm categories={categories} onSubmit={submitPost} /></div></div>}
+      {showSubmit && canPublish && <div className="modal-backdrop" onClick={() => { if (!busy) setShowSubmit(false); }}><div className="account-modal submit-modal" role="dialog" aria-modal="true" aria-label="إضافة منشور" onClick={(event) => event.stopPropagation()}><button className="modal-close" disabled={busy} onClick={() => setShowSubmit(false)} aria-label="إغلاق"><X size={19}/></button><div className="modal-icon"><Upload size={25}/></div><div className="section-kicker">ADD YOUR POST</div><h3>ضيف منشورك</h3>{busy && <p role="status">جاري حفظ المنشور…</p>}<LinkedInPostForm categories={categories} onSubmit={submitPost} /></div></div>}
 
       {showAdmin && isAdmin && (
-        <div className="modal-backdrop" onClick={() => setShowAdmin(false)}>
-          <div className="account-modal admin-modal" onClick={(event) => event.stopPropagation()}>
-            <button className="modal-close" onClick={() => setShowAdmin(false)} aria-label="إغلاق"><X size={19}/></button>
+        <div className="modal-backdrop" onClick={() => { if (!busy) setShowAdmin(false); }}>
+          <div className="account-modal admin-modal" role="dialog" aria-modal="true" aria-label="لوحة إدارة شغوف" onClick={(event) => event.stopPropagation()}>
+            <button className="modal-close" disabled={busy} onClick={() => setShowAdmin(false)} aria-label="إغلاق"><X size={19}/></button>
             <div className="modal-icon"><Users size={25}/></div>
             <div className="section-kicker">ADMIN · RESULTS & MEMBERS</div>
             <h3>لوحة إدارة شغوف</h3>
             <div className="vote-summary">
-              <div><strong>{Object.values(votes).reduce((sum, count) => sum + count, 0)}</strong><span>إجمالي الأصوات</span></div>
-              <div><strong>{Object.values(memberVotes).reduce((sum, categories) => sum + categories.length, 0)}</strong><span>التصويتات المسجلة</span></div>
+              <div><strong>{publicError ? "—" : totalVotes}</strong><span>إجمالي الأصوات</span></div>
+              <div><strong>{publicError || publicLoading ? "غير متاح" : votingEnabled ? "مفتوح" : "مغلق"}</strong><span>حالة التصويت</span></div>
             </div>
-            <form className="admin-form" onSubmit={addRegisteredMember}>
-              <label>الاسم<input value={adminMember.name} onChange={(event) => setAdminMember({ ...adminMember, name: event.target.value })} required/></label>
-              <label>حساب LinkedIn<input value={adminMember.handle} onChange={(event) => setAdminMember({ ...adminMember, handle: event.target.value })} placeholder="layan.dev"/></label>
-              <label>الإيميل<input type="email" value={adminMember.email} onChange={(event) => setAdminMember({ ...adminMember, email: event.target.value })} placeholder="name@email.com"/></label>
-              <button className="primary-btn" type="submit">إضافة الحساب <Plus size={17}/></button>
-            </form>
-            <div className="member-list">
-              <h4>الحسابات المسجلة ({registeredMembers.length})</h4>
-              {registeredMembers.length === 0 ? <p>لا توجد حسابات مسجلة بعد.</p> : registeredMembers.map((member) => (
-                <div className="member-row" key={`${member.handle}-${member.email}`}>
-                  <div><strong>{member.name}</strong><span>{member.email || `@${member.handle}`}</span></div>
-                  {normalizeAccount(member.email) !== ADMIN_EMAIL && <button onClick={() => removeRegisteredMember(member)} aria-label={`حذف ${member.name}`}><X size={16}/></button>}
-                </div>
-              ))}
+            <div className="admin-form">
+              <button className="primary-btn" type="button" disabled={busy || publicLoading || Boolean(publicError)} onClick={toggleVoting}>{votingEnabled ? "إغلاق التصويت" : "فتح التصويت"}</button>
+              <button className="cancel-btn" type="button" disabled={busy || adminLoading} onClick={() => { void refreshPublic(); setAdminRevision((value) => value + 1); }}>تحديث البيانات</button>
             </div>
-            <div className="admin-vote-list">
-              <h4>عدد أصوات المرشحين</h4>
-              {[...nominees, ...submittedPosts].map((nominee) => (
-                <div className="admin-vote-row" key={nominee.id}>
-                  <div><strong>{nominee.name}</strong><span>{Array.isArray(nominee.category) ? nominee.category.map((id) => categories.find((item) => item.id === id)?.name).join("، ") : categories.find((item) => item.id === nominee.category)?.name}</span></div>
-                  <b>{votes[nominee.id] || 0}</b>
-                </div>
-              ))}
-            </div>
-            <div className="admin-vote-list">
-              <h4>المنشورات المضافة ({submittedPosts.length})</h4>
-              {submittedPosts.length === 0 ? <p>لا توجد منشورات مضافة.</p> : submittedPosts.map((post) => (
-                <div className="admin-vote-row admin-post-row" key={post.id}>
-                  <div><strong>{post.title}</strong><span>{post.name}</span></div>
-                  <button className="admin-delete-post" type="button" onClick={() => deleteSubmittedPost(post)} aria-label={`حذف منشور ${post.title}`}>
-                    <Trash2 size={16}/>
-                  </button>
-                </div>
-              ))}
-            </div>
+            {adminLoading && <p role="status">جاري تحميل بيانات الإدارة…</p>}
+            {adminError && <p role="alert">{adminError}</p>}
+            {!adminLoading && !adminError && <>
+              <div className="member-list">
+                <h4>الحسابات المسجلة ({registeredMembers.length})</h4>
+                <p>طلبات النشر بانتظار الموافقة: {registeredMembers.filter((member) => member.role === "voter" && !member.blocked).length}</p>
+                {registeredMembers.length === 0 ? <p>لا توجد حسابات مسجلة.</p> : registeredMembers.map((member) => (
+                  <div className="member-row" key={member.id}>
+                    <div><strong>{member.name}</strong><span>{member.email}</span>{member.handle && <span>@{member.handle}</span>}<span>{member.blocked ? "محظور" : member.role === "super_admin" ? "Super Admin" : member.role === "publisher" ? "شغوف — ناشر" : "بانتظار موافقة النشر"}</span></div>
+                    {member.role !== "super_admin" && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                      <button type="button" style={{ width: "auto", height: "auto", padding: "6px 9px" }} disabled={busy} onClick={() => changeMember(member, member.role === "publisher" ? "voter" : "publisher", member.blocked)}>{member.role === "publisher" ? "سحب النشر" : "الموافقة على النشر"}</button>
+                      <button type="button" style={{ width: "auto", height: "auto", padding: "6px 9px" }} disabled={busy} onClick={() => changeMember(member, member.role === "publisher" ? "publisher" : "voter", !member.blocked)}>{member.blocked ? "إلغاء الحظر" : "حظر"}</button>
+                    </div>}
+                  </div>
+                ))}
+                <small>تحقق من هوية عضو شغوف قبل الموافقة على النشر، لأن البريد الإلكتروني غير موثّق. حسابات Super Admin تُنشأ من Supabase فقط.</small>
+              </div>
+              <div className="admin-vote-list">
+                <h4>عدد أصوات المرشحين حسب الفئة</h4>
+                {submittedPosts.length === 0 && <p>لا توجد منشورات.</p>}
+                {submittedPosts.flatMap((nominee) => (Array.isArray(nominee.category) ? nominee.category : [nominee.category]).map((category) => (
+                  <div className="admin-vote-row" key={`${nominee.id}:${category}`}>
+                    <div><strong>{nominee.title}</strong><span>{nominee.name} · {categoryName(category)}</span></div>
+                    <b>{publicError ? "—" : voteCountsByPost[`${nominee.id}:${category}`] || 0}</b>
+                  </div>
+                )))}
+              </div>
+              <div className="admin-vote-list">
+                <h4>المصوتون ({allVotes.length})</h4>
+                {allVotes.length === 0 && <p>لا توجد أصوات مسجلة.</p>}
+                {allVotes.slice(votePage * 50, (votePage + 1) * 50).map((vote) => (
+                  <div className="admin-vote-row" key={`${vote.voter_name}:${vote.category}`}>
+                    <div><strong>{vote.voter_name}</strong><span>{categoryName(vote.category)} · {submittedPosts.find((post) => post.id === vote.post_id)?.title || `#${vote.post_id}`}</span></div>
+                  </div>
+                ))}
+                {allVotes.length > 50 && <div className="modal-actions">
+                  <button className="cancel-btn" type="button" disabled={votePage === 0} onClick={() => setVotePage((page) => page - 1)}>السابق</button>
+                  <span>{votePage + 1} / {Math.ceil(allVotes.length / 50)}</span>
+                  <button className="cancel-btn" type="button" disabled={(votePage + 1) * 50 >= allVotes.length} onClick={() => setVotePage((page) => page + 1)}>التالي</button>
+                </div>}
+              </div>
+              <div className="admin-vote-list">
+                <h4>المنشورات المضافة ({submittedPosts.length})</h4>
+                {submittedPosts.length === 0 ? <p>لا توجد منشورات مضافة.</p> : submittedPosts.map((post) => (
+                  <div className="admin-vote-row admin-post-row" key={post.id}>
+                    <div><strong>{post.title}</strong><span>{post.name}</span></div>
+                    <button className="admin-delete-post" type="button" disabled={busy} onClick={() => deleteSubmittedPost(post)} aria-label={`حذف منشور ${post.title}`}><Trash2 size={16}/></button>
+                  </div>
+                ))}
+              </div>
+              <div className="admin-vote-list">
+                <h4>آخر 50 عملية إدارية</h4>
+                {auditLogs.length === 0 && <p>لا توجد عمليات مسجلة.</p>}
+                {auditLogs.slice(0, 50).map((log) => (
+                  <div className="admin-vote-row" key={log.id}>
+                    <div><strong>{log.action}</strong><span>{log.target || "—"}</span></div>
+                    <small>{new Date(log.created_at).toLocaleString("ar")}</small>
+                  </div>
+                ))}
+              </div>
+            </>}
           </div>
         </div>
       )}
 
-      {confirm && <div className="modal-backdrop vote-confirm-backdrop" onClick={() => setConfirm(null)}><div className="vote-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setConfirm(null)} aria-label="إغلاق"><X size={19}/></button><div className="modal-icon"><Trophy size={25}/></div><div className="section-kicker">CONFIRM YOUR VOTE</div><h3>متأكد من اختيارك؟</h3><p>رح تصوّت لـ <strong>{confirm.name}</strong> ضمن فئة <strong>{active.name}</strong>.</p><div className="modal-actions"><button className="primary-btn" onClick={() => castVote(confirm)}>تأكيد التصويت <Check size={17}/></button><button className="cancel-btn" onClick={() => setConfirm(null)}>رجوع</button></div><small>تأكد من اختيارك، ما في تعديل بعد التأكيد.</small></div></div>}
-      {notice && <div className="toast"><Check size={18}/>{notice}</div>}
+      {confirm && <div className="modal-backdrop vote-confirm-backdrop" onClick={() => { if (!busy) { setConfirm(null); setVoterName(""); } }}>
+        <div className="account-modal vote-modal" role="dialog" aria-modal="true" aria-label="تأكيد التصويت" onClick={(event) => event.stopPropagation()}>
+          <button className="modal-close" disabled={busy} onClick={() => { setConfirm(null); setVoterName(""); }} aria-label="إغلاق"><X size={19}/></button>
+          <div className="modal-icon"><Trophy size={25}/></div>
+          <div className="section-kicker">CONFIRM YOUR VOTE</div>
+          <h3>متأكد من اختيارك؟</h3>
+          <p>رح تصوّت لمنشور <strong>{confirm.nominee.title}</strong> ضمن فئة <strong>{categoryName(confirm.category)}</strong>.</p>
+          <form onSubmit={submitVote}>
+            <label>اسمك الكامل<input value={voterName} onChange={(event) => setVoterName(event.target.value)} placeholder="اكتب اسمك" autoComplete="name" maxLength={100} required disabled={busy}/></label>
+            <small>لا تحتاج إلى حساب. يُحفظ اسمك مع صوتك ويمكن للإدارة الاطلاع عليه.</small>
+            <div className="modal-actions">
+              <button className="primary-btn" type="submit" disabled={busy || !votingEnabled}>{busy ? "جاري تسجيل صوتك…" : "تأكيد التصويت"} <Check size={17}/></button>
+              <button className="cancel-btn" type="button" disabled={busy} onClick={() => { setConfirm(null); setVoterName(""); }}>رجوع</button>
+            </div>
+          </form>
+          <small>تأكد من اختيارك، ما في تعديل بعد التأكيد.</small>
+        </div>
+      </div>}
+      {notice && <div className="toast" role="status">{notice}</div>}
       {showIntro && <div className="intro-overlay"><div className="intro-panel"><button className="intro-skip" onClick={() => setShowIntro(false)}>تخطي <ArrowLeft size={15}/></button><div className="intro-brand"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={62} height={82}/><span>SHAGHOOF AWARDS</span></div><div className="slide-content"><div className="section-kicker">{slides[slide].eyebrow}</div><h2>{slides[slide].title.split(slides[slide].accent)[0]}<span>{slides[slide].accent}</span>{slides[slide].title.split(slides[slide].accent)[1]}</h2><p>{slides[slide].text}</p></div><div className="slide-footer"><div className="slide-dots">{slides.map((item, index) => <button key={item.eyebrow} className={slide === index ? "current" : ""} onClick={() => setSlide(index)} aria-label={`الشريحة ${index + 1}`}/>)}</div><div className="slide-controls"><span>0{slide + 1} <i>/</i> 04</span><button onClick={() => slide === slides.length - 1 ? setShowIntro(false) : setSlide((current) => current + 1)}>{slide === slides.length - 1 ? "ابدأ التصويت" : "التالي"} <ArrowLeft size={17}/></button></div></div><div className="intro-deco">✳</div></div></div>}
     </main>
   );
