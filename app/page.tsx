@@ -313,7 +313,7 @@ export default function Home() {
       .replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//i, "")
       .replace(/^@/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
     const email = loginValue.trim().toLowerCase();
-    if (!name || name.length > 100 || !handle || handle.length > 100 || /[\s/<>]/.test(handle)) {
+    if (!name || !handle) {
       setNotice("أدخل اسمك وحساب LinkedIn بشكل صحيح.");
       return;
     }
