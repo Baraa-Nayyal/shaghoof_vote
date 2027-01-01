@@ -595,7 +595,7 @@ export default function Home() {
       <footer><div className="footer-brand"><Image src="/shaghoof_vote/shaghoof-logo.webp" alt="شغوف" width={36} height={48}/><span>شغوف</span></div><span>صُنع بشغف من مجتمع شغوف © 2026</span><div className="footer-actions">{isAdmin && <button onClick={() => setShowAdmin(true)}>إدارة الحسابات</button>}<a href="#top">للأعلى ↑</a></div></footer>
 
       {showLogin && !sessionUserId && (
-        <div className="modal-backdrop" onClick={closeAuth}>
+        <div style={{overflow: 'scroll'}} className="modal-backdrop" onClick={closeAuth}>
           <div className="account-modal" role="dialog" aria-modal="true" aria-label={authMode === "signup" ? "طلب حساب ناشر" : "تسجيل الدخول"} onClick={(event) => event.stopPropagation()}>
             <button className="modal-close" disabled={busy} onClick={closeAuth} aria-label="إغلاق"><X size={19}/></button>
             <div className="modal-icon"><LogIn size={25}/></div>
